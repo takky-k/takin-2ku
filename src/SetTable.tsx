@@ -24,6 +24,7 @@ export function SetTable({
   unit: "kg" | "lb";
   actions?: ReactNode;
 }) {
+  const warmupCount = rows.filter((row) => row.setType === "warmup").length;
   return (
     <>
       <div
@@ -60,8 +61,12 @@ export function SetTable({
                 key={row.id + "-" + unit}
                 database={database}
                 row={row}
-                previous={previous[index]}
-                index={index}
+                previous={previous.find(
+                  (prior) =>
+                    prior.ordinal === row.ordinal &&
+                    prior.setType === row.setType,
+                )}
+                index={index - warmupCount}
                 unit={unit}
                 last={index === rows.length - 1}
               />
@@ -82,9 +87,17 @@ export function SetTable({
             <tbody>
               {rows.map((row, index) => (
                 <tr key={row.id}>
-                  <th>{index + 1}</th>
+                  <th>
+                    {row.setType === "warmup"
+                      ? "ウォームアップ"
+                      : index - warmupCount + 1}
+                  </th>
                   <td>
-                    <SetNote database={database} row={row} index={index} />
+                    <SetNote
+                      database={database}
+                      row={row}
+                      index={index - warmupCount}
+                    />
                   </td>
                 </tr>
               ))}
@@ -330,15 +343,25 @@ function SetRow({
       setError(String(e));
     }
   }
-  const reference = previous ?? row.referencePrevious;
-  const referenceReps = reference?.rir
-    ? Math.max(0, Math.floor(reference.reps + reference.rir.min - 2))
-    : reference?.reps;
+  const warmup = row.setType === "warmup";
+  const reference = previous ?? (warmup ? undefined : row.referencePrevious);
+  const referenceReps =
+    !warmup && reference?.rir
+      ? Math.max(0, Math.floor(reference.reps + reference.rir.min - 2))
+      : reference?.reps;
   return (
     <Fragment>
       <tr className={row.completedAt ? "recorded-set" : ""}>
         <th scope="row">
-          {index + 1}
+          {warmup ? (
+            <span className="warmup-label">
+              ウォーム
+              <br />
+              アップ
+            </span>
+          ) : (
+            index + 1
+          )}
           <span className="sr-only">
             {row.completedAt ? "入力済み" : "未入力"}
           </span>
@@ -347,7 +370,7 @@ function SetRow({
           className="previous-cell"
           title={
             reference
-              ? `実績：${reference.reps}回 / RIR ${formatRir(reference.rir)}`
+              ? `実績：${reference.reps}回${warmup ? "" : ` / RIR ${formatRir(reference.rir)}`}`
               : undefined
           }
         >
@@ -358,7 +381,7 @@ function SetRow({
                 {unit}
               </span>
               <span>× {referenceReps}回</span>
-              {reference.rir && (
+              {!warmup && reference.rir && (
                 <span className="rir-reference-label">RIR2換算</span>
               )}
             </>
@@ -368,7 +391,11 @@ function SetRow({
         </td>
         <td>
           <input
-            aria-label={`セット${index + 1}の重量`}
+            aria-label={
+              row.setType === "warmup"
+                ? "ウォームアップの重量"
+                : `セット${index + 1}の重量`
+            }
             type="number"
             inputMode="decimal"
             step="any"
@@ -382,7 +409,11 @@ function SetRow({
         </td>
         <td>
           <input
-            aria-label={`セット${index + 1}の回数`}
+            aria-label={
+              row.setType === "warmup"
+                ? "ウォームアップの回数"
+                : `セット${index + 1}の回数`
+            }
             type="number"
             inputMode="numeric"
             min="0"
@@ -400,17 +431,21 @@ function SetRow({
           />
         </td>
         <td>
-          <input
-            aria-label={`セット${index + 1}のRIR`}
-            type="text"
-            inputMode="text"
-            placeholder="任意"
-            value={fields.rir}
-            onChange={(e) => edit("rir", e.target.value)}
-            onBlur={() => {
-              void persist(fields);
-            }}
-          />
+          {row.setType === "warmup" ? (
+            "—"
+          ) : (
+            <input
+              aria-label={`セット${index + 1}のRIR`}
+              type="text"
+              inputMode="text"
+              placeholder="任意"
+              value={fields.rir}
+              onChange={(e) => edit("rir", e.target.value)}
+              onBlur={() => {
+                void persist(fields);
+              }}
+            />
+          )}
         </td>
         <td>
           {last && (
@@ -453,7 +488,11 @@ function SetNote({
   return (
     <>
       <textarea
-        aria-label={`セット${index + 1}のメモ`}
+        aria-label={
+          row.setType === "warmup"
+            ? "ウォームアップのメモ"
+            : `セット${index + 1}のメモ`
+        }
         value={note}
         onChange={(e) => {
           dirty.current = true;

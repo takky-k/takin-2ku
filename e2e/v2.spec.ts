@@ -272,10 +272,12 @@ test("approval changes only this session, template and actual RIR stay intact", 
 });
 test("CSV is previewed, quarantined, deduplicated and never remotely uploaded", async ({
   page,
+  baseURL,
 }) => {
   const requests: string[] = [];
   page.on("request", (r) => {
-    if (!r.url().startsWith("http://127.0.0.1:4173/")) requests.push(r.url());
+    if (new URL(r.url()).origin !== new URL(baseURL!).origin)
+      requests.push(r.url());
   });
   await page.goto("./");
   await page.getByRole("link", { name: "設定", exact: true }).click();

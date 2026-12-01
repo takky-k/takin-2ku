@@ -1,3 +1,4 @@
+import { restForExercise } from "./workout-policy";
 import { useKeyboardEditing } from "./useKeyboardEditing";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -649,7 +650,7 @@ function SessionEditor({
     const rows = data!.sets
         .filter((r) => r.sessionId === s.id && r.exerciseId === exerciseId)
         .sort((a, b) => a.ordinal - b.ordinal),
-      last = rows.at(-1);
+      last = rows.filter((r) => r.setType !== "warmup").at(-1);
     await save(database, "sets", {
       ...meta(),
       sessionId: s.id,
@@ -676,9 +677,9 @@ function SessionEditor({
       rpe: null,
       completedAt: null,
       notes: "",
-      restSeconds:
-        data!.exercises.find((e) => e.id === exerciseId)?.defaultRestSeconds ??
-        120,
+      restSeconds: restForExercise(
+        data!.exercises.find((e) => e.id === exerciseId),
+      ),
     });
   }
   return (
@@ -715,6 +716,11 @@ function SessionEditor({
             e.equipmentId,
           );
         const form = data.exercises.find((x) => x.id === e.exerciseId);
+        const formNotes = e.evergreenNotes ?? form?.evergreenNotes;
+        const notes =
+          form?.source === "default-v2.1"
+            ? formNotes?.replace(/休憩[23]分。/, "")
+            : formNotes;
         const otherMachine = data.exercises.find(
           (x) =>
             x.id !== e.exerciseId &&
@@ -735,6 +741,9 @@ function SessionEditor({
             <summary className="section-heading">
               <div>
                 <h2>{e.name}</h2>
+                <small className="exercise-rest">
+                  休憩 {restForExercise(form)}秒
+                </small>
                 {e.equipmentId && e.equipmentId.trim() !== e.name.trim() && (
                   <small className="muted">{e.equipmentId}</small>
                 )}
@@ -745,11 +754,7 @@ function SessionEditor({
               aria-label={`${e.name}の永続フォームメモ`}
             >
               <summary>フォームメモ</summary>
-              <p>
-                {e.evergreenNotes ??
-                  form?.evergreenNotes ??
-                  "未登録。設定から自由に追記できます。"}
-              </p>
+              <p>{notes ?? "未登録。設定から自由に追記できます。"}</p>
               {form?.formVideoUrls?.map((url) => (
                 <a key={url} href={url} target="_blank" rel="noreferrer">
                   フォーム動画 ↗
@@ -1118,7 +1123,7 @@ function History() {
                   {s.source === "confirmed-history" &&
                   !data.sets.some((x) => x.sessionId === s.id && x.completedAt)
                     ? "セット記録なし"
-                    : `${data.sets.filter((x) => x.sessionId === s.id && x.completedAt).length}セット完了`}
+                    : `${data.sets.filter((x) => x.sessionId === s.id && x.completedAt && x.setType !== "warmup").length}セット完了`}
                 </small>
               </span>
               <span className="tag">

@@ -108,7 +108,7 @@ it("keeps recent full notes within the byte budget and leaves workout targets an
 it("includes a completed matching set note and recorded RIR in the AI input", async () => {
   const { db, id } = await setup();
   const oldRows = await db.sets.where("sessionId").equals(id).toArray();
-  const first = oldRows[0];
+  const first = oldRows.find((r) => r.setType === "normal" && r.ordinal === 0)!;
   await save(
     db,
     "sets",
@@ -125,7 +125,14 @@ it("includes a completed matching set note and recorded RIR in the AI input", as
   const next = await startWorkout(db, plan, "lb");
   const input = (await buildAIInput(db, next))!.input;
   const e = input.exercises.find((e) => e.exerciseId === first.exerciseId)!;
-  expect(e.setNotes?.[0]).toMatchObject({
+  expect(
+    e.setNotes?.some((note) =>
+      /今回のウォームアップセット.*lb.*RIRなし/.test(note.note),
+    ),
+  ).toBe(true);
+  expect(e.targets.every((target) => target.ordinal! >= 0)).toBe(true);
+  expect(e.setNotes).toContainEqual({
+    daysAgo: 0,
     note: "肩に痛み",
     ordinal: first.ordinal,
   });
@@ -205,7 +212,7 @@ it("falls back without overwriting sets for bad AI output, lost consent or edite
           reply.recommendations[0].targets[0].weightKg += 100;
         if (kind === "revoke") auth.setAiConsent(false);
         if (kind === "edited") {
-          const row = before[0];
+          const row = before.find((row) => row.setType === "normal")!;
           await save(db, "sets", revised({ ...row, notes: "入力済み" }));
         }
         return new Response(JSON.stringify(reply), { status: 200 });
@@ -214,7 +221,11 @@ it("falls back without overwriting sets for bad AI output, lost consent or edite
     expect(await applyOnlineAdvice(db, id)).toBe(false);
     expect(await db.recommendations.count()).toBe(0);
     if (kind !== "edited") expect(await db.sets.toArray()).toEqual(before);
-    else expect((await db.sets.get(before[0].id))?.notes).toBe("入力済み");
+    else
+      expect(
+        (await db.sets.get(before.find((row) => row.setType === "normal")!.id))
+          ?.notes,
+      ).toBe("入力済み");
   }
 });
 it("remembers a successful installation only for its owner and sends no health data during unlock", async () => {

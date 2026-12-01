@@ -1,3 +1,4 @@
+import { kgToDisplay, round } from "./model";
 import { type AppDB, demoDb, meta, save } from "./db";
 import { localDate, type Entities } from "./model";
 import { comparison, sessionDay } from "./training";
@@ -50,7 +51,15 @@ export function limitNotes(input: ReturnType<typeof aiRequestSchema.parse>) {
 export async function buildAIInput(db: AppDB, id: string) {
   const d = await db.transaction(
     "r",
-    [db.sessions, db.sets, db.wellness, db.health, db.exercises, db.profiles],
+    [
+      db.sessions,
+      db.sets,
+      db.wellness,
+      db.health,
+      db.exercises,
+      db.profiles,
+      db.plans,
+    ],
     async () => ({
       sessions: await db.sessions.toArray(),
       sets: await db.sets.toArray(),
@@ -96,6 +105,7 @@ export async function buildAIInput(db: AppDB, id: string) {
   const rows = d.sets.filter(
     (r) =>
       r.sessionId === id &&
+      r.setType !== "warmup" &&
       !r.deletedAt &&
       !r.completedAt &&
       !r.inputState?.weightTouched &&
@@ -139,23 +149,42 @@ export async function buildAIInput(db: AppDB, id: string) {
         muscle: e.muscle.slice(0, 40),
         locked,
         elapsedDays: history.elapsedDays,
-        setNotes: past.flatMap((s) =>
-          d.sets
+        setNotes: [
+          ...d.sets
             .filter(
-              (r) =>
-                !r.deletedAt &&
-                r.completedAt &&
-                r.sessionId === s.id &&
-                r.exerciseId === e.exerciseId &&
-                r.equipmentId === e.equipmentId &&
-                r.notes.trim(),
+              (row) =>
+                row.sessionId === id &&
+                row.exerciseId === e.exerciseId &&
+                row.setType === "warmup" &&
+                !row.deletedAt,
             )
-            .map((r) => ({
-              daysAgo: (Date.parse(day) - Date.parse(sessionDay(s))) / 86400000,
-              ordinal: r.ordinal,
-              note: r.notes,
+            .map((row) => ({
+              daysAgo: 0,
+              ordinal: 0,
+              note: `今回のウォームアップセット（本セットとは別）：${round(kgToDisplay(row.weightKg, "lb"))} lb × ${row.reps}回、RIRなし。`,
             })),
-        ),
+          ...past.flatMap((s) =>
+            d.sets
+              .filter(
+                (r) =>
+                  !r.deletedAt &&
+                  r.completedAt &&
+                  r.sessionId === s.id &&
+                  r.exerciseId === e.exerciseId &&
+                  r.equipmentId === e.equipmentId &&
+                  r.notes.trim(),
+              )
+              .map((r) => ({
+                daysAgo:
+                  (Date.parse(day) - Date.parse(sessionDay(s))) / 86400000,
+                ordinal: Math.max(0, r.ordinal),
+                note:
+                  r.setType === "warmup"
+                    ? `ウォームアップセットのメモ：${r.notes}`
+                    : r.notes,
+              })),
+          ),
+        ],
         history: past
           .flatMap((s) => {
             const sets = d.sets.filter(
@@ -164,7 +193,8 @@ export async function buildAIInput(db: AppDB, id: string) {
                 r.completedAt &&
                 r.sessionId === s.id &&
                 r.exerciseId === e.exerciseId &&
-                r.equipmentId === e.equipmentId,
+                r.equipmentId === e.equipmentId &&
+                r.setType !== "warmup",
             );
             return sets.length
               ? [

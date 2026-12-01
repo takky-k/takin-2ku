@@ -69,7 +69,11 @@ it("skips only this session, preserves the menu and exercise catalog, and restor
 });
 it("journals note-only writes without replacing numeric values from a newer edit", async () => {
   const { db, id } = await setup(),
-    row = (await db.sets.where("sessionId").equals(id).toArray())[0];
+    row = (await db.sets
+      .where("sessionId")
+      .equals(id)
+      .filter((r) => r.setType === "normal")
+      .first())!;
   await saveSetInputs(db, row, { reps: 7, rir: { min: 0, max: 0 } });
   await saveSetInputs(db, row, { notes: "フォーム確認" });
   const saved = await db.sets.get(row.id);

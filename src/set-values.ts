@@ -30,7 +30,7 @@ export function validatedSet(
       : row.weightKg,
     reps: resolved.reps,
     repsSource: resolved.source,
-    rir: parseRir(fields.rir),
-    rirRaw: fields.rir,
+    rir: row.setType === "warmup" ? null : parseRir(fields.rir),
+    rirRaw: row.setType === "warmup" ? "" : fields.rir,
   });
 }

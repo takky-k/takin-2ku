@@ -137,13 +137,20 @@ it("starts atomically with null actual RIR and separate target RIR and rest", as
   expect(ids[0]).toBe(ids[1]);
   expect(await d.sessions.count()).toBe(1);
   const sets = await d.sets.toArray();
-  expect(sets).toHaveLength(12);
-  expect(sets.every((s) => s.rir === null && s.targetRir?.min === 2)).toBe(
-    true,
-  );
+  expect(sets.filter((s) => s.setType === "normal")).toHaveLength(12);
+  expect(sets.filter((s) => s.setType === "warmup")).toHaveLength(3);
+  expect(
+    sets.every(
+      (s) =>
+        s.rir === null &&
+        (s.setType === "warmup"
+          ? s.targetRir === null
+          : s.targetRir?.min === 2),
+    ),
+  ).toBe(true);
   expect(
     sets.find((s) => s.exerciseId === p.exercises[0].exerciseId)?.restSeconds,
-  ).toBe(180);
+  ).toBe(120);
 });
 it("approves only session targets, never template or completed sets, and rejects stale approvals", async () => {
   const { d, p } = await setup();
@@ -173,7 +180,7 @@ it("keeps same-machine comparison separate and finds previous-week same weekday"
     session = (await d.sessions.get(id))!;
   const e = session.exercises[0],
     row = (await d.sets.where("sessionId").equals(id).toArray()).find(
-      (r) => r.exerciseId === e.exerciseId,
+      (r) => r.exerciseId === e.exerciseId && r.setType === "normal",
     )!;
   const at = new Date("2026-09-17T12:00:00"),
     prior = {
@@ -222,7 +229,11 @@ it("flags large reductions without calling them medical thresholds", () => {
 it("does not finalize an incomplete range input, and finishing twice keeps the original end time", async () => {
   const { d, p } = await setup();
   const id = await startWorkout(d, p, "lb"),
-    row = (await d.sets.where("sessionId").equals(id).toArray())[0];
+    row = (await d.sets
+      .where("sessionId")
+      .equals(id)
+      .filter((r) => r.setType === "normal")
+      .first())!;
   await save(
     d,
     "sets",
@@ -297,4 +308,45 @@ it("rechecks new pain before approval, preserves null wellness, and keeps manual
       .reps,
   ).toBe(original.reps);
   expect((await d.wellness.toArray())[0].fatigue).toBeNull();
+});
+it("warms up the first exercise per main muscle and carries the recorded load into the next session", async () => {
+  const { d } = await setup();
+  const plan = (await d.plans.toArray()).find((p) => p.catalogKey === "B")!;
+  const first = await startWorkout(d, plan, "lb");
+  const rows = await d.sets.where("sessionId").equals(first).toArray();
+  const warmups = rows.filter((row) => row.setType === "warmup");
+  expect(warmups.map((row) => row.exerciseId).sort()).toEqual(
+    [0, 3, 4].map((index) => plan.exercises[index].exerciseId).sort(),
+  );
+  const chest = warmups.find(
+    (row) => row.exerciseId === plan.exercises[0].exerciseId,
+  )!;
+  const shoulder = warmups.find(
+    (row) => row.exerciseId === plan.exercises[3].exerciseId,
+  )!;
+  expect([chest.inputWeight, shoulder.inputWeight]).toEqual([60, 8]);
+  const { displayToKg } = await import("./model");
+  await save(
+    d,
+    "sets",
+    revised({ ...chest, weightKg: displayToKg(50, "lb"), inputWeight: 50 }),
+  );
+  await finishWorkout(d, first);
+  expect(await d.sets.get(chest.id)).toMatchObject({
+    rir: null,
+    targetRir: null,
+  });
+  const next = await startWorkout(d, plan, "lb");
+  const repeated = await d.sets
+    .where("sessionId")
+    .equals(next)
+    .filter(
+      (row) => row.setType === "warmup" && row.exerciseId === chest.exerciseId,
+    )
+    .first();
+  expect(repeated).toMatchObject({
+    inputWeight: 50,
+    ordinal: -1,
+    targetRir: null,
+  });
 });

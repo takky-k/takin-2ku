@@ -139,6 +139,13 @@ export function validateAiReply(request: AiRequest, raw: unknown): AiReply {
         previous.weightKg === t.weightKg &&
         previous.reps === t.reps &&
         t.weightKg < base.weightKg;
+      if (
+        previous?.rir &&
+        previous.rir.min >= 2 &&
+        (base.weightKg > previous.weightKg || base.reps > previous.reps) &&
+        (t.weightKg !== base.weightKg || t.reps !== base.reps)
+      )
+        throw Error("RIR2以上で達成した本セットの進行目標を維持してください");
       // AI can choose a modest reduction, never exceed the local safe plan.
       if (
         t.weightKg > base.weightKg + 0.000001 ||

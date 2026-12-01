@@ -1,3 +1,8 @@
+import {
+  isDumbbellWeightLb,
+  restForExercise,
+  warmupTarget,
+} from "./workout-policy";
 import { validatedSet } from "./set-values";
 import {
   commitBodyWeightDraft,
@@ -9,6 +14,7 @@ import {
   type PlannedSet,
   kgToDisplay,
   localDate,
+  round,
 } from "./model";
 
 import { restorePendingSetInputs } from "./set-inputs";
@@ -162,16 +168,73 @@ export async function startWorkout(
         }),
       };
       await save(db, "sessions", session);
+      const warmedMuscles = new Set<string>();
+      const pastSessions = await db.sessions.toArray();
+      const pastSets = await db.sets.toArray();
       for (const t of plan.exercises) {
         const exercise = exercises.find((e) => e.id === t.exerciseId)!;
-        for (const [ordinal, target] of targets(t, unit).entries())
+        const work = targets(t, unit).filter((set) => set.setType !== "warmup");
+        const first = work[0];
+        const muscle = exercise.muscle
+          .trim()
+          .normalize("NFKC")
+          .replace(/\s*\([^)]*\)$/, "");
+        const planned = work.map((target, ordinal) => ({ target, ordinal }));
+        if (first && !warmedMuscles.has(muscle)) {
+          warmedMuscles.add(muscle);
+          const previousWork = comparison(
+            pastSessions,
+            pastSets,
+            exercise.id,
+            exercise.equipmentId,
+            new Date(session.startedAt),
+            session.id,
+          ).previousSets.find(
+            (set) => set.ordinal === 0 && set.setType === first.setType,
+          );
+          const workWeightKg = Math.min(
+            first.weightKg,
+            previousWork?.weightKg ?? first.weightKg,
+          );
+          const warmup = warmupTarget(
+            { ...first, weightKg: workWeightKg },
+            exercise,
+          );
+          const history = comparison(
+            pastSessions,
+            pastSets,
+            exercise.id,
+            exercise.equipmentId,
+            new Date(),
+            session.id,
+            "warmup",
+          );
+          const previous = history.previousSets[0];
+          const previousLb = previous
+            ? kgToDisplay(previous.weightKg, "lb")
+            : 0;
+          const wholeDumbbell =
+            exercise.measurementBasis !== "dumbbellEach" ||
+            isDumbbellWeightLb(round(previousLb));
+          if (
+            previous &&
+            previous.weightKg <= workWeightKg * 0.7 &&
+            wholeDumbbell
+          ) {
+            warmup.weightKg = previous.weightKg;
+            warmup.inputWeight = round(previousLb);
+            warmup.reps = previous.reps;
+          }
+          planned.unshift({ target: warmup, ordinal: -1 });
+        }
+        for (const { ordinal, target } of planned)
           await save(db, "sets", {
             ...meta(),
             sessionId: session.id,
             exerciseId: t.exerciseId,
             equipmentId: exercise.equipmentId,
             ordinal,
-            setType: "normal",
+            setType: target.setType,
             weightKg: target.weightKg,
             inputWeight: target.inputWeight,
             inputUnit: target.inputUnit,
@@ -192,7 +255,7 @@ export async function startWorkout(
             rpe: null,
             completedAt: null,
             notes: "",
-            restSeconds: exercise.defaultRestSeconds ?? 120,
+            restSeconds: restForExercise(exercise),
             isLocked: target.isLocked,
           });
       }
@@ -214,6 +277,7 @@ export function comparison(
   equipmentId: string,
   at = new Date(),
   exclude?: string,
+  kind: "work" | "warmup" = "work",
 ) {
   const eligible = sessions
     .filter(
@@ -227,6 +291,7 @@ export function comparison(
             r.sessionId === s.id &&
             r.exerciseId === exerciseId &&
             r.equipmentId === equipmentId &&
+            (r.setType === "warmup") === (kind === "warmup") &&
             r.completedAt &&
             !r.deletedAt,
         ),
@@ -254,6 +319,7 @@ export function comparison(
               r.sessionId === previous.id &&
               r.exerciseId === exerciseId &&
               r.equipmentId === equipmentId &&
+              (r.setType === "warmup") === (kind === "warmup") &&
               r.completedAt &&
               !r.deletedAt,
           )
@@ -318,6 +384,7 @@ export async function finishWorkout(
       for (const row of current) {
         try {
           const valid = validatedSet(row);
+          const warmup = row.setType === "warmup";
           const actualRir = row.completedAt ? row.rir : valid.rir;
           const defaultRir = actualRir === null;
           await save(
@@ -325,8 +392,13 @@ export async function finishWorkout(
             "sets",
             revised({
               ...(row.completedAt ? row : valid),
-              rir: defaultRir ? { min: 1, max: 1 } : actualRir,
-              rirSource: defaultRir ? "default" : (row.rirSource ?? "entered"),
+              rir: warmup ? null : defaultRir ? { min: 1, max: 1 } : actualRir,
+              rirRaw: warmup ? "" : valid.rirRaw,
+              rirSource: warmup
+                ? undefined
+                : defaultRir
+                  ? "default"
+                  : (row.rirSource ?? "entered"),
               completedAt: row.completedAt ?? stamp,
             }),
           );

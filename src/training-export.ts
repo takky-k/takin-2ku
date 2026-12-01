@@ -30,6 +30,7 @@ export async function exportTrainingCsv(db: AppDB) {
         "メモ",
         "データ区分",
         "確認状況",
+        "セット種別",
       ],
     ];
     for (const session of sessions.sort((a, b) =>
@@ -52,10 +53,11 @@ export async function exportTrainingCsv(db: AppDB) {
           r.inputWeight ?? kgToDisplay(r.weightKg, unit),
           unit,
           r.reps,
-          r.rir === null ? "" : formatRir(r.rir),
+          r.setType === "warmup" || r.rir === null ? "" : formatRir(r.rir),
           r.notes,
           "実績として記載",
           "過去記録から確認",
+          r.setType === "warmup" ? "ウォームアップ" : "",
         ]);
       }
     return "\uFEFF" + output.map((row) => row.map(cell).join(",")).join("\r\n");

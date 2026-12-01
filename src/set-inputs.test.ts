@@ -20,7 +20,11 @@ async function fixture() {
   const id = await startWorkout(db, plan, "lb");
   return {
     db,
-    row: (await db.sets.where("sessionId").equals(id).toArray())[0],
+    row: (await db.sets
+      .where("sessionId")
+      .equals(id)
+      .filter((r) => r.setType === "normal")
+      .first())!,
   };
 }
 it("flushes rapid local edits before finishing without a false recovery conflict", async () => {

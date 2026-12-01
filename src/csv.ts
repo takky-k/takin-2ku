@@ -122,6 +122,7 @@ export async function previewCsv(
       new Date(day).toISOString().slice(0, 10) === day;
     if (!validDate) issues.push("日付が不正");
     if (!name) issues.push("種目名が未入力");
+    const warmup = raw["セット種別"]?.trim() === "ウォームアップ";
     const weight = number(raw["重量"]),
       reps = number(raw["回数"]),
       ordinal = number(raw["セット番号"]),
@@ -130,12 +131,16 @@ export async function previewCsv(
       issues.push("重量が未確定・範囲表記・範囲外");
     if (reps === null || !Number.isInteger(reps) || reps > 1000)
       issues.push("回数が未確定・限界・範囲表記");
-    if (ordinal === null || !Number.isInteger(ordinal) || ordinal < 1)
+    if (
+      ordinal === null ||
+      !Number.isInteger(ordinal) ||
+      ordinal < (warmup ? 0 : 1)
+    )
       issues.push("セット番号が不正");
     if (unit !== "kg" && unit !== "lb") issues.push("単位が未確認");
     let rir: Rir = null,
       rirConfidence: CsvCandidate["rirConfidence"] = "unknown";
-    const rirRaw = raw["RIR"];
+    const rirRaw = warmup ? "" : raw["RIR"];
     try {
       rir = parseRir(rirRaw);
       if (rir) rirConfidence = rir.min === rir.max ? "exact" : "range";
@@ -356,7 +361,10 @@ export async function importCsv(
             exerciseId,
             equipmentId: exercise.equipmentId,
             ordinal: row.ordinal - 1,
-            setType: "normal",
+            setType:
+              row.raw["セット種別"]?.trim() === "ウォームアップ"
+                ? "warmup"
+                : "normal",
             weightKg: displayToKg(row.weight, unit),
             inputWeight: row.weight,
             inputUnit: unit,

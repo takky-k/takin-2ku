@@ -6,11 +6,13 @@ export const catalog = [
     muscle: "背中",
     equipment: "ラットプルダウン",
     category: "compound",
-    rest: 180,
+    rest: 120,
+    repCeiling: 12,
+    stepLb: 5,
     weights: [100, 100, 90],
     reps: [8, 7, 8],
     notes:
-      "基本RIR2、休憩3分。胸にバーを付ける必要はない。胸を張り、肘を下に引く。戻し2〜3秒。引く時に吐く。",
+      "基本RIR2、胸にバーを付ける必要はない。胸を張り、肘を下に引く。戻し2〜3秒。引く時に吐く。",
     videos: ["https://youtube.com/shorts/QMuhF1Z6WwA"],
   },
   {
@@ -19,11 +21,13 @@ export const catalog = [
     muscle: "背中",
     equipment: "シーテッドロウ",
     category: "compound",
-    rest: 180,
+    rest: 105,
+    repCeiling: 12,
+    stepLb: 5,
     weights: [70, 70, 65],
     reps: [8, 7, 8],
     notes:
-      "基本RIR2、休憩3分。反動を使わず胸を安定させる。戻し2〜3秒、引く時に吐く。",
+      "基本RIR2、反動を使わず胸を安定させる。戻し2〜3秒、引く時に吐く。",
   },
   {
     key: "rear",
@@ -31,11 +35,13 @@ export const catalog = [
     muscle: "肩（後部）",
     equipment: "リアデルトマシン",
     category: "isolation",
-    rest: 120,
+    rest: 75,
+    repCeiling: 15,
+    stepLb: 5,
     weights: [65, 55, 50],
     reps: [8, 12, 12],
     notes:
-      "基本RIR2、最終セットのみRIR0〜1可。休憩2分。戻し3秒。座面は最高位置、腕を床と平行、内側の曲がったグリップ。",
+      "基本RIR2、最終セットのみRIR0〜1可。戻し3秒。座面は最高位置、腕を床と平行、内側の曲がったグリップ。",
   },
   {
     key: "biceps",
@@ -43,11 +49,13 @@ export const catalog = [
     muscle: "上腕二頭筋",
     equipment: "バイセップマシン",
     category: "isolation",
-    rest: 120,
+    rest: 90,
+    repCeiling: 15,
+    stepLb: 5,
     weights: [55, 50, 40],
     reps: [8, 8, 10],
     notes:
-      "基本RIR2、最終セットのみRIR0〜1可。休憩2分。戻し3秒、肘固定。椅子の高さ9、胸当ては最短。",
+      "基本RIR2、最終セットのみRIR0〜1可。戻し3秒、肘固定。椅子の高さ9、胸当ては最短。",
   },
   {
     key: "chest",
@@ -55,11 +63,13 @@ export const catalog = [
     muscle: "胸",
     equipment: "新チェストプレスマシン",
     category: "compound",
-    rest: 180,
+    rest: 120,
+    repCeiling: 12,
+    stepLb: 10,
     weights: [125, 125, 115],
     reps: [8, 8, 8],
     notes:
-      "目標RIR2、休憩3分。肩甲骨を軽く寄せ、肩をすくめない。戻し2秒、押すとき吐く。次の候補135lbという記述はあるが、器具の実際の刻みは未確認。",
+      "目標RIR2、肩甲骨を軽く寄せ、肩をすくめない。戻し2秒、押すとき吐く。次の候補135lbという記述はあるが、器具の実際の刻みは未確認。",
   },
   {
     key: "incline",
@@ -67,11 +77,13 @@ export const catalog = [
     muscle: "胸",
     equipment: "インクラインチェストプレスマシン",
     category: "compound",
-    rest: 180,
+    rest: 105,
+    repCeiling: 12,
+    stepLb: 5,
     weights: [40, 40],
     reps: [8, 7],
     notes:
-      "目標RIR2、休憩3分。胸上部を意識、肩をすくめない。戻し2秒、押すとき吐く。",
+      "目標RIR2、胸上部を意識、肩をすくめない。戻し2秒、押すとき吐く。",
   },
   {
     key: "pec",
@@ -79,11 +91,13 @@ export const catalog = [
     muscle: "胸",
     equipment: "ペックデック",
     category: "isolation",
-    rest: 120,
+    rest: 90,
+    repCeiling: 15,
+    stepLb: 5,
     weights: [70, 70],
     reps: [10, 9],
     notes:
-      "基本RIR2、最後RIR0〜1可。休憩2分。シート8、胸の高さに腕。大胸筋を伸ばすが肩に痛みを出さない。戻し3秒。",
+      "基本RIR2、最後RIR0〜1可。シート8、胸の高さに腕。大胸筋を伸ばすが肩に痛みを出さない。戻し3秒。",
   },
   {
     key: "lateral",
@@ -91,11 +105,13 @@ export const catalog = [
     muscle: "肩（側部）",
     equipment: "ダンベル",
     category: "isolation",
-    rest: 120,
+    rest: 60,
+    repCeiling: 18,
+    stepLb: 5,
     weights: [15, 15, 15],
     reps: [10, 9, 8],
     notes:
-      "基本RIR2、最後RIR0〜1可。休憩2分。左前腕や左腕の軌道を意識、戻し3秒、フォーム優先。",
+      "基本RIR2、最後RIR0〜1可。左前腕や左腕の軌道を意識、戻し3秒、フォーム優先。",
     videos: ["https://youtube.com/shorts/-bvP-lzw6X0"],
   },
   {
@@ -104,16 +120,18 @@ export const catalog = [
     muscle: "上腕三頭筋",
     equipment: "トリセップマシン",
     category: "isolation",
-    rest: 120,
+    rest: 90,
+    repCeiling: 15,
+    stepLb: 5,
     weights: [70, 70],
     reps: [9, 8],
     notes:
-      "肘伸展型ならIsolation。基本RIR2、最後RIR0〜1可。休憩2分。椅子は調整穴が1.5個見える設定。肘固定、戻し2秒、押すとき吐く。",
+      "肘伸展型ならIsolation。基本RIR2、最後RIR0〜1可。椅子は調整穴が1.5個見える設定。肘固定、戻し2秒、押すとき吐く。",
   },
 ] as const;
 export const planNotes = {
   A: "ブランク後は初回セットで調子を確認し、著しい違和感があれば負荷を見直す。コンパウンドはRIR2、アイソレーションは原則RIR2で最終セットRIR0〜1も可。",
-  B: "チェストプレス前にウォームアップ2〜3セット（実施した分を追加、ハードセットと分離）。コンパウンドはRIR2優先。予定回数より先にRIR2へ達したらそこで止める。痛みを無視して続行しない。",
+  B: "主部位ごとに最初の種目でウォームアップを1セット。コンパウンドはRIR2優先。予定回数より先にRIR2へ達したらそこで止める。痛みを無視して続行しない。",
 };
 export const aliases: Record<string, string> = {
   リアデルト: "リアデルトマシン",

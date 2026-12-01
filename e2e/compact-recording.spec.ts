@@ -135,11 +135,9 @@ test("compact tables, collapsed memos, default reps, running hidden timer and se
   await finish(page);
   await start(page);
   card = page.locator(".exercise-card").first();
-  await expect(card.locator(".previous-cell").first()).toContainText("100lb");
-  await expect(card.locator(".previous-cell").first()).toContainText("6回");
-  await expect(card.locator(".previous-cell").first()).toContainText(
-    "RIR2換算",
-  );
+  await expect(card.locator(".previous-cell").nth(1)).toContainText("100lb");
+  await expect(card.locator(".previous-cell").nth(1)).toContainText("6回");
+  await expect(card.locator(".previous-cell").nth(1)).toContainText("RIR2換算");
   page.once("dialog", (d) => d.accept());
   await card
     .getByRole("button", {
@@ -156,4 +154,46 @@ test("compact tables, collapsed memos, default reps, running hidden timer and se
   );
   await expect(page.locator(".menu-card").first()).toContainText("4種目");
   await expect(page.locator(".menu-card").first()).toContainText("12セット");
+});
+test("chest-day warmups are grouped by muscle and keep their values after reload", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("./");
+  await page.getByRole("link", { name: "今日", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "今日のメニュー", exact: true })
+    .selectOption({ label: "B｜胸・肩・三頭筋" });
+  for (const slider of await page
+    .getByRole("slider", { name: /の筋肉痛$/ })
+    .all())
+    await slider.press("Home");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page).toHaveURL(/#\/workout\/current$/);
+  const card = (name: string) =>
+    page.locator(".exercise-card").filter({
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+  const chest = card("新チェストプレスマシン");
+  const lateral = card("ダンベルサイドレイズ");
+  const weight = chest.getByLabel("ウォームアップの重量");
+  await expect(weight).toHaveValue("60");
+  await expect(lateral.getByLabel("ウォームアップの重量")).toHaveValue("8");
+  for (const name of ["インクラインチェストプレスマシン", "ペックデック"])
+    await expect(card(name).getByLabel("ウォームアップの重量")).toHaveCount(0);
+  await expect(
+    chest.locator("tbody tr").first().locator("td").nth(3),
+  ).toHaveText("—");
+  await expect(chest.getByLabel("セット1のRIR")).toBeVisible();
+  await expect(chest.getByText("休憩 120秒", { exact: true })).toBeVisible();
+  await expect(lateral.getByText("休憩 60秒", { exact: true })).toBeVisible();
+  await weight.fill("55");
+  await weight.blur();
+  await expect(chest.locator(".recorded-set").first()).toContainText(
+    "入力済み",
+  );
+  await page.reload();
+  await expect(weight).toHaveValue("55");
+  expect(errors).toEqual([]);
 });

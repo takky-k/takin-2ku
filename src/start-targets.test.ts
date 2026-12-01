@@ -127,7 +127,7 @@ it("uses latest actuals directly and ignores unrelated back fatigue on a chest d
       (e) => e.name === "新チェストプレスマシン",
     )!,
     row = (await db.sets.where("sessionId").equals(id).toArray()).find(
-      (r) => r.exerciseId === exercise.id,
+      (r) => r.exerciseId === exercise.id && r.setType === "normal",
     )!;
   expect(row.reps).toBe(9);
   expect(row.completedAt).toBeNull();
@@ -146,7 +146,7 @@ it.each([9, 10])(
     const { db, b } = await setup();
     const old = await startWorkout(db, b, "kg");
     const row = (await db.sets.where("sessionId").equals(old).toArray()).find(
-      (r) => !r.isLocked,
+      (r) => !r.isLocked && r.setType === "normal",
     )!;
     await save(
       db,
@@ -312,7 +312,7 @@ it("keeps each untouched set matched to its original previous ordinal after earl
     id = await startFromSavedCondition(db, saved);
   const exerciseId = a.exercises[0].exerciseId;
   let rows = (await db.sets.where("sessionId").equals(id).toArray())
-    .filter((r) => r.exerciseId === exerciseId)
+    .filter((r) => r.exerciseId === exerciseId && r.setType === "normal")
     .sort((a, b) => a.ordinal - b.ordinal);
   expect(rows[1].weightKg).toBe(50);
   const r = rows[0];
@@ -332,8 +332,49 @@ it("keeps each untouched set matched to its original previous ordinal after earl
   );
   await startFromSavedCondition(db, saved);
   rows = (await db.sets.where("sessionId").equals(id).toArray())
-    .filter((r) => r.exerciseId === exerciseId)
+    .filter((r) => r.exerciseId === exerciseId && r.setType === "normal")
     .sort((a, b) => a.ordinal - b.ordinal);
   expect(rows[0].inputState?.weight).toBe("82");
   expect(rows[1].weightKg).toBe(50);
+});
+
+it("adds one rep below the side raise ceiling and advances 15 lb to the available 20 lb", async () => {
+  const { db, b } = await setup();
+  const old = await startWorkout(db, b, "lb");
+  const exerciseId = b.exercises[3].exerciseId;
+  const working = await db.sets
+    .where("sessionId")
+    .equals(old)
+    .filter((row) => row.exerciseId === exerciseId && row.setType === "normal")
+    .sortBy("ordinal");
+  for (const [i, row] of working.entries()) {
+    await save(
+      db,
+      "sets",
+      revised({
+        ...row,
+        reps: [17, 18, 8][i],
+        defaultReps: [17, 18, 9][i],
+        rir: { min: 2, max: 2 },
+        rirSource: "entered",
+        completedAt: new Date().toISOString(),
+      }),
+    );
+  }
+  await finishWorkout(db, old);
+  await ready(db, b);
+  const next = await prepareWorkout(db, b, "lb");
+  const targets = await db.sets
+    .where("sessionId")
+    .equals(next)
+    .filter((row) => row.exerciseId === exerciseId)
+    .sortBy("ordinal");
+  expect(
+    targets.map((row) => [row.setType, Math.round(row.inputWeight!), row.reps]),
+  ).toEqual([
+    ["warmup", 8, 8],
+    ["normal", 15, 18],
+    ["normal", 20, 17],
+    ["normal", 15, 8],
+  ]);
 });

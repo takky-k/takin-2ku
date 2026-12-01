@@ -111,7 +111,7 @@ export const setSchema = metaSchema.extend({
   sessionId: z.string(),
   exerciseId: z.string(),
   equipmentId: z.string(),
-  ordinal: z.number().int().min(0),
+  ordinal: z.number().int().min(-1),
   setType: z.enum(["warmup", "normal", "drop", "failure"]),
   weightKg: z.number().min(0).max(2000),
   reps: z.number().int().min(0).max(1000),

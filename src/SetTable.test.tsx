@@ -21,7 +21,11 @@ async function setup() {
   await seed(db);
   const plan = (await db.plans.toArray())[0],
     id = await startWorkout(db, plan, "lb"),
-    row = (await db.sets.where("sessionId").equals(id).toArray())[0];
+    row = (await db.sets
+      .where("sessionId")
+      .equals(id)
+      .filter((r) => r.setType === "normal" && r.ordinal === 0)
+      .first())!;
   return { db, id, row };
 }
 it("shows 10 reps at RIR0 as 8 reps at RIR2 without changing actuals or today's targets", async () => {
@@ -120,7 +124,7 @@ it("records RIR zero with unchanged default reps and preserves empty RIR on the 
   await finishWorkout(db, id);
   expect((await db.sets.get(row.id))?.rir).toEqual({ min: 0, max: 0 });
   const others = (await db.sets.where("sessionId").equals(id).toArray()).filter(
-    (r) => r.id !== row.id,
+    (r) => r.id !== row.id && r.setType !== "warmup",
   );
   expect(
     others.every(

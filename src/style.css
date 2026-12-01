@@ -1713,3 +1713,17 @@ main:has(.timer) {
   line-height: 1.7;
   margin-bottom: 16px;
 }
+
+.exercise-rest {
+  font-size: 0.72rem;
+  font-weight: 400;
+  margin-inline-start: 0.35rem;
+  white-space: nowrap;
+}
+
+.compact-sheet .warmup-label {
+  font-size: 0.57rem;
+  line-height: 1.15;
+  display: inline-block;
+  vertical-align: middle;
+}

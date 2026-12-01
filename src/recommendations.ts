@@ -1,6 +1,7 @@
+import { nextDumbbellWeightKg, progressionForExercise } from "./workout-policy";
 import { isMuscleFatigued } from "./wellness";
 import { type AppDB, meta, save, revised } from "./db";
-import { type Entities, localDate, kgToDisplay } from "./model";
+import { type Entities, localDate, kgToDisplay, round } from "./model";
 import { effectiveSleepHours } from "./health";
 import { comparison, sessionDay } from "./training";
 export function observedIncrement(rows: Entities["sets"][]) {
@@ -16,6 +17,12 @@ export function observedIncrement(rows: Entities["sets"][]) {
       .map((w, i) => w - weights[i])
       .filter((n) => n > 0.001),
   );
+}
+function maximumIncrease(weightKg: number, exercise?: Entities["exercises"]) {
+  if (exercise?.measurementBasis === "dumbbellEach")
+    return nextDumbbellWeightKg(weightKg) - weightKg;
+  const configured = progressionForExercise(exercise).incrementKg;
+  return configured ?? Math.min(weightKg * 0.1, 2.5);
 }
 export function largeReduction(
   oldWeight: number,
@@ -38,7 +45,7 @@ export async function generateRecommendations(
 ) {
   const snapshot = await db.transaction(
     "r",
-    [db.sessions, db.sets, db.exercises, db.wellness, db.health],
+    [db.sessions, db.sets, db.exercises, db.wellness, db.health, db.plans],
     async () => ({
       session: await db.sessions.get(sessionId),
       sessions: await db.sessions.toArray(),
@@ -46,6 +53,7 @@ export async function generateRecommendations(
       exercises: await db.exercises.toArray(),
       wellness: await db.wellness.toArray(),
       health: await db.health.toArray(),
+      plans: await db.plans.toArray(),
     }),
   );
   const { session: s, sets, exercises, sessions } = snapshot;
@@ -72,6 +80,7 @@ export async function generateRecommendations(
           r.exerciseId === e.exerciseId &&
           !r.deletedAt &&
           !r.completedAt &&
+          r.setType !== "warmup" &&
           !r.inputState?.weightTouched &&
           !r.inputState?.repsTouched &&
           !r.rirRaw,
@@ -88,10 +97,22 @@ export async function generateRecommendations(
       ),
       exercise = exercises.find((x) => x.id === e.exerciseId),
       evidence = history.previousSets,
-      increment = observedIncrement(evidence);
+      planTarget = snapshot.plans
+        .find((plan) => plan.id === s.planId)
+        ?.exercises.find((target) => target.exerciseId === e.exerciseId),
+      policy = progressionForExercise(exercise, planTarget),
+      observed = observedIncrement(
+        evidence.filter((row) => row.setType === "normal"),
+      ),
+      increment =
+        policy.incrementKg === null
+          ? observed
+          : Math.min(policy.incrementKg, observed ?? Infinity);
     const locked = exercise?.autoProgression === false;
     const proposedTargets = current.map((r) => {
-      const previous = evidence.find((p) => p.ordinal === r.ordinal);
+      const previous = evidence.find(
+        (p) => p.ordinal === r.ordinal && p.setType === r.setType,
+      );
       let weightKg = r.weightKg,
         reps = r.reps;
       if (previous && !locked && !r.isLocked) {
@@ -113,18 +134,28 @@ export async function generateRecommendations(
         previous &&
         previous.rir &&
         previous.rir.min >= 2 &&
-        previous.reps >= reps &&
+        previous.rirSource !== "default" &&
+        previous.reps >= (previous.defaultReps ?? previous.reps) &&
         Math.abs(previous.weightKg - weightKg) < 0.001 &&
         r.setType === "normal"
       ) {
+        const nextWeightKg =
+          exercise?.measurementBasis === "dumbbellEach"
+            ? nextDumbbellWeightKg(weightKg)
+            : increment === null
+              ? null
+              : weightKg + increment;
         if (
-          previous.reps >= 12 &&
-          increment !== null &&
-          increment <= Math.min(weightKg * 0.025, 2.5) + 0.000001
+          previous.reps >= policy.repMax &&
+          previous.reps > policy.repMin &&
+          weightKg > 0 &&
+          nextWeightKg !== null &&
+          nextWeightKg <=
+            weightKg + maximumIncrease(weightKg, exercise) + 0.000001
         ) {
-          weightKg = weightKg + increment;
-          reps = previous.reps - 1;
-        } else if (reps < 12) reps = Math.min(12, reps + 1);
+          weightKg = nextWeightKg;
+          reps = Math.max(policy.repMin, policy.repMax - 1);
+        } else if (reps < policy.repMax) reps += 1;
       }
       return {
         setId: r.id,
@@ -146,7 +177,7 @@ export async function generateRecommendations(
                 ? "保存済みの気分が低いため、今回は増加を見送る保守的な提案です。気分だけで性能を断定しません。"
                 : !evidence.length
                   ? "同じ種目・同じ機器の確定した実績が不足しています。機種間の重量換算を行わず予定を維持します。"
-                  : "同じ機器の前回実績を基準にします。あと2回以上できたセットは、12回未満なら1回追加し、12回以上で小さな重量刻みを確認できた場合は1段階増やして1回減らします。";
+                  : `前回の目標をRIR2以上で達成した本セットは、上限の${policy.repMax}回までは同じ重量で1回追加します。上限に達したら機器の刻みに合わせて重量を1段階上げ、目標回数を下げます。`;
     recommendations.push({
       ...meta(),
       sessionId: s.id,
@@ -155,7 +186,7 @@ export async function generateRecommendations(
       exerciseId: e.exerciseId,
       planId: s.planId ?? "",
       sourceModel: "local-rule",
-      modelVersion: "2.5",
+      modelVersion: "2.6",
       originalWeightKg: current[0].weightKg,
       proposedWeightKg: proposedTargets[0].weightKg,
       proposedTargets,
@@ -242,7 +273,7 @@ export async function decideRecommendation(
           )
             throw Error("セットが変更されています。提案を作り直してください");
           const previous = history.previousSets.find(
-              (p) => p.ordinal === row.ordinal,
+              (p) => p.ordinal === row.ordinal && p.setType === row.setType,
             ),
             useActual =
               previous &&
@@ -294,7 +325,7 @@ export async function decideRecommendation(
             );
           if (
             target.weightKg >
-              Math.min(baseWeight * 1.025, baseWeight + 2.5) + 0.000001 ||
+              baseWeight + maximumIncrease(baseWeight, exercise) + 0.000001 ||
             target.reps > baseReps + 1 ||
             target.weightKg < 0 ||
             target.reps < 0
@@ -314,7 +345,9 @@ export async function decideRecommendation(
                 ? {
                     ...row.inputState,
                     weight: String(
-                      kgToDisplay(target.weightKg, row.inputUnit ?? "kg"),
+                      round(
+                        kgToDisplay(target.weightKg, row.inputUnit ?? "kg"),
+                      ),
                     ),
                   }
                 : undefined,
