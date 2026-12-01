@@ -108,7 +108,13 @@ it("keeps recent full notes within the byte budget and leaves workout targets an
 it("includes a completed matching set note and recorded RIR in the AI input", async () => {
   const { db, id } = await setup();
   const oldRows = await db.sets.where("sessionId").equals(id).toArray();
-  const first = oldRows.find((r) => r.setType === "normal" && r.ordinal === 0)!;
+  const firstExerciseId = (await db.sessions.get(id))!.exercises[0].exerciseId;
+  const first = oldRows.find(
+    (r) =>
+      r.exerciseId === firstExerciseId &&
+      r.setType === "normal" &&
+      r.ordinal === 0,
+  )!;
   await save(
     db,
     "sets",
