@@ -137,13 +137,16 @@ it("starts atomically with null actual RIR and separate target RIR and rest", as
   expect(ids[0]).toBe(ids[1]);
   expect(await d.sessions.count()).toBe(1);
   const sets = await d.sets.toArray();
-  expect(sets).toHaveLength(12);
-  expect(sets.every((s) => s.rir === null && s.targetRir?.min === 2)).toBe(
+  expect(sets.filter((s) => s.setType !== "warmup")).toHaveLength(12);
+  const warmups = sets.filter((s) => s.setType === "warmup");
+  expect(warmups).toHaveLength(3);
+  expect(warmups.every((s) => s.rir === null && s.targetRir === null && s.reps === 10)).toBe(true);
+  expect(sets.filter((s)=>s.setType !== "warmup").every((s) => s.rir === null && s.targetRir?.min === 2)).toBe(
     true,
   );
   expect(
     sets.find((s) => s.exerciseId === p.exercises[0].exerciseId)?.restSeconds,
-  ).toBe(180);
+  ).toBe(120);
 });
 it("approves only session targets, never template or completed sets, and rejects stale approvals", async () => {
   const { d, p } = await setup();
@@ -173,7 +176,7 @@ it("keeps same-machine comparison separate and finds previous-week same weekday"
     session = (await d.sessions.get(id))!;
   const e = session.exercises[0],
     row = (await d.sets.where("sessionId").equals(id).toArray()).find(
-      (r) => r.exerciseId === e.exerciseId,
+      (r) => r.exerciseId === e.exerciseId && r.setType !== "warmup",
     )!;
   const at = new Date("2026-09-17T12:00:00"),
     prior = {

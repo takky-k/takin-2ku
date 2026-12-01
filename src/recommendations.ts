@@ -1,6 +1,7 @@
+import { affectedMuscles, warmupWeight, workoutPolicy } from "./workout-policy";
 import { isMuscleFatigued } from "./wellness";
 import { type AppDB, meta, save, revised } from "./db";
-import { type Entities, localDate, kgToDisplay } from "./model";
+import { type Entities, localDate, kgToDisplay, displayToKg } from "./model";
 import { effectiveSleepHours } from "./health";
 import { comparison, sessionDay } from "./training";
 export function observedIncrement(rows: Entities["sets"][]) {
@@ -63,6 +64,7 @@ export async function generateRecommendations(
   const shortSleep = sleepHours !== null && sleepHours < 6;
   const lowMood = wellness.some((w) => w.mood !== null && w.mood <= 2);
   const recommendations: Entities["recommendations"][] = [];
+  const advanced = new Set<string>();
   for (const e of s.exercises) {
     const fatigued = wellness.some((w) => isMuscleFatigued(w, e.muscle));
     const current = sets
@@ -72,6 +74,7 @@ export async function generateRecommendations(
           r.exerciseId === e.exerciseId &&
           !r.deletedAt &&
           !r.completedAt &&
+          r.setType !== "warmup" &&
           !r.inputState?.weightTouched &&
           !r.inputState?.repsTouched &&
           !r.rirRaw,
@@ -88,7 +91,9 @@ export async function generateRecommendations(
       ),
       exercise = exercises.find((x) => x.id === e.exerciseId),
       evidence = history.previousSets,
-      increment = observedIncrement(evidence);
+      policy = workoutPolicy(exercise);
+    const muscles = affectedMuscles(e);
+    let progressed = muscles.some((m) => advanced.has(m));
     const locked = exercise?.autoProgression === false;
     const proposedTargets = current.map((r) => {
       const previous = evidence.find((p) => p.ordinal === r.ordinal);
@@ -113,18 +118,24 @@ export async function generateRecommendations(
         previous &&
         previous.rir &&
         previous.rir.min >= 2 &&
-        previous.reps >= reps &&
+        previous.rirSource !== "default" &&
+        previous.reps >= (previous.defaultReps ?? previous.reps) &&
+        (!progressed || previous.rir.min >= 3) &&
         Math.abs(previous.weightKg - weightKg) < 0.001 &&
         r.setType === "normal"
       ) {
-        if (
-          previous.reps >= 12 &&
-          increment !== null &&
-          increment <= Math.min(weightKg * 0.025, 2.5) + 0.000001
-        ) {
-          weightKg = weightKg + increment;
-          reps = previous.reps - 1;
-        } else if (reps < 12) reps = Math.min(12, reps + 1);
+        if (previous.reps >= policy.max) {
+          const next = weightKg + displayToKg(policy.stepLb, "lb");
+          const estimated = Math.floor((weightKg / next) * (30 + previous.reps + previous.rir.min - 2) - 30);
+          if (estimated >= policy.min) {
+            weightKg = next;
+            reps = Math.min(policy.max, estimated, previous.reps - 1);
+          }
+        } else reps = Math.min(policy.max, reps + 1);
+        if (weightKg > previous.weightKg || reps > previous.reps) {
+          progressed = true;
+          muscles.forEach((m) => advanced.add(m));
+        }
       }
       return {
         setId: r.id,
@@ -146,7 +157,7 @@ export async function generateRecommendations(
                 ? "保存済みの気分が低いため、今回は増加を見送る保守的な提案です。気分だけで性能を断定しません。"
                 : !evidence.length
                   ? "同じ種目・同じ機器の確定した実績が不足しています。機種間の重量換算を行わず予定を維持します。"
-                  : "同じ機器の前回実績を基準にします。あと2回以上できたセットは、12回未満なら1回追加し、12回以上で小さな重量刻みを確認できた場合は1段階増やして1回減らします。";
+                  : "同じ機器の前回実績を基準にします。あと2回以上できたセットは、種目ごとの回数上限まで回数を増やし、器具の刻みに合わせて増量します。先行セット・関連する筋肉の負荷を考慮します。";
     recommendations.push({
       ...meta(),
       sessionId: s.id,
@@ -294,7 +305,7 @@ export async function decideRecommendation(
             );
           if (
             target.weightKg >
-              Math.min(baseWeight * 1.025, baseWeight + 2.5) + 0.000001 ||
+              baseWeight + displayToKg(workoutPolicy(exercise).stepLb, "lb") + 0.000001 ||
             target.reps > baseReps + 1 ||
             target.weightKg < 0 ||
             target.reps < 0
@@ -320,6 +331,12 @@ export async function decideRecommendation(
                 : undefined,
             }),
           );
+        }
+        const work = (await db.sets.where("sessionId").equals(s.id).toArray()).filter((x) => !x.deletedAt && x.exerciseId === r.exerciseId).sort((a,b) => a.ordinal-b.ordinal);
+        const first = work.find((x) => x.setType !== "warmup");
+        if (first) for (const row of work.filter((x) => x.setType === "warmup" && !x.completedAt && !x.inputState?.weightTouched)) {
+          const weightKg = warmupWeight(first.weightKg, exercise);
+          await save(db,"sets",revised({...row, weightKg, inputWeight: kgToDisplay(weightKg,row.inputUnit ?? "kg"), inputState: row.inputState ? {...row.inputState, weight: String(kgToDisplay(weightKg,row.inputUnit ?? "kg"))} : undefined}));
         }
       }
       await save(

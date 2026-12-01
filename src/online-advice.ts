@@ -1,3 +1,4 @@
+import { workoutPolicy } from "./workout-policy";
 import { type AppDB, demoDb, meta, save } from "./db";
 import { localDate, type Entities } from "./model";
 import { comparison, sessionDay } from "./training";
@@ -98,6 +99,7 @@ export async function buildAIInput(db: AppDB, id: string) {
       r.sessionId === id &&
       !r.deletedAt &&
       !r.completedAt &&
+      r.setType !== "warmup" &&
       !r.inputState?.weightTouched &&
       !r.inputState?.repsTouched &&
       !r.rirRaw,
@@ -139,12 +141,15 @@ export async function buildAIInput(db: AppDB, id: string) {
         muscle: e.muscle.slice(0, 40),
         locked,
         elapsedDays: history.elapsedDays,
+        policy: workoutPolicy(d.exercises.find((x) => x.id === e.exerciseId)),
+        warmups: d.sets.filter((r) => r.sessionId === id && r.exerciseId === e.exerciseId && r.setType === "warmup" && !r.deletedAt).map((r) => ({weightKg:r.weightKg,reps:r.reps})),
         setNotes: past.flatMap((s) =>
           d.sets
             .filter(
               (r) =>
                 !r.deletedAt &&
                 r.completedAt &&
+                r.setType !== "warmup" &&
                 r.sessionId === s.id &&
                 r.exerciseId === e.exerciseId &&
                 r.equipmentId === e.equipmentId &&
@@ -190,6 +195,7 @@ export async function buildAIInput(db: AppDB, id: string) {
           ordinal: r.ordinal,
           weightKg: r.weightKg,
           reps: r.reps,
+          goalReps: r.defaultReps ?? r.reps,
           rir: r.rirSource === "default" ? null : r.rir,
         })),
       },

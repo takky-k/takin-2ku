@@ -6,11 +6,11 @@ export const catalog = [
     muscle: "背中",
     equipment: "ラットプルダウン",
     category: "compound",
-    rest: 180,
+    rest: 120,
     weights: [100, 100, 90],
     reps: [8, 7, 8],
     notes:
-      "基本RIR2、休憩3分。胸にバーを付ける必要はない。胸を張り、肘を下に引く。戻し2〜3秒。引く時に吐く。",
+      "基本RIR2、休憩2分。胸にバーを付ける必要はない。胸を張り、肘を下に引く。戻し2〜3秒。引く時に吐く。",
     videos: ["https://youtube.com/shorts/QMuhF1Z6WwA"],
   },
   {
@@ -19,11 +19,11 @@ export const catalog = [
     muscle: "背中",
     equipment: "シーテッドロウ",
     category: "compound",
-    rest: 180,
+    rest: 120,
     weights: [70, 70, 65],
     reps: [8, 7, 8],
     notes:
-      "基本RIR2、休憩3分。反動を使わず胸を安定させる。戻し2〜3秒、引く時に吐く。",
+      "基本RIR2、休憩2分。反動を使わず胸を安定させる。戻し2〜3秒、引く時に吐く。",
   },
   {
     key: "rear",
@@ -55,11 +55,11 @@ export const catalog = [
     muscle: "胸",
     equipment: "新チェストプレスマシン",
     category: "compound",
-    rest: 180,
+    rest: 120,
     weights: [125, 125, 115],
     reps: [8, 8, 8],
     notes:
-      "目標RIR2、休憩3分。肩甲骨を軽く寄せ、肩をすくめない。戻し2秒、押すとき吐く。次の候補135lbという記述はあるが、器具の実際の刻みは未確認。",
+      "目標RIR2、休憩2分。肩甲骨を軽く寄せ、肩をすくめない。戻し2秒、押すとき吐く。次の候補135lbという記述はあるが、器具の実際の刻みは未確認。",
   },
   {
     key: "incline",
@@ -67,11 +67,11 @@ export const catalog = [
     muscle: "胸",
     equipment: "インクラインチェストプレスマシン",
     category: "compound",
-    rest: 180,
+    rest: 120,
     weights: [40, 40],
     reps: [8, 7],
     notes:
-      "目標RIR2、休憩3分。胸上部を意識、肩をすくめない。戻し2秒、押すとき吐く。",
+      "目標RIR2、休憩2分。胸上部を意識、肩をすくめない。戻し2秒、押すとき吐く。",
   },
   {
     key: "pec",
@@ -113,7 +113,7 @@ export const catalog = [
 ] as const;
 export const planNotes = {
   A: "ブランク後は初回セットで調子を確認し、著しい違和感があれば負荷を見直す。コンパウンドはRIR2、アイソレーションは原則RIR2で最終セットRIR0〜1も可。",
-  B: "チェストプレス前にウォームアップ2〜3セット（実施した分を追加、ハードセットと分離）。コンパウンドはRIR2優先。予定回数より先にRIR2へ達したらそこで止める。痛みを無視して続行しない。",
+  B: "部位ごとに最初の種目でウォームアップ1セット（通常セットと分離）。コンパウンドはRIR2優先。予定回数より先にRIR2へ達したらそこで止める。痛みを無視して続行しない。",
 };
 export const aliases: Record<string, string> = {
   リアデルト: "リアデルトマシン",

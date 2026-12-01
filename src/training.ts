@@ -1,3 +1,4 @@
+import { muscleGroup, warmupWeight, workoutPolicy } from "./workout-policy";
 import { validatedSet } from "./set-values";
 import {
   commitBodyWeightDraft,
@@ -162,9 +163,12 @@ export async function startWorkout(
         }),
       };
       await save(db, "sessions", session);
+      const warmed = new Set<string>();
       for (const t of plan.exercises) {
         const exercise = exercises.find((e) => e.id === t.exerciseId)!;
-        for (const [ordinal, target] of targets(t, unit).entries())
+        const group = muscleGroup(exercise.muscle);
+        const work = targets(t, unit).filter((row) => row.setType !== "warmup");
+        for (const [ordinal, target] of work.entries())
           await save(db, "sets", {
             ...meta(),
             sessionId: session.id,
@@ -192,9 +196,14 @@ export async function startWorkout(
             rpe: null,
             completedAt: null,
             notes: "",
-            restSeconds: exercise.defaultRestSeconds ?? 120,
+            restSeconds: workoutPolicy(exercise).rest,
             isLocked: target.isLocked,
           });
+        if (!warmed.has(group) && work.length) {
+          warmed.add(group);
+          const weightKg = warmupWeight(work[0].weightKg, exercise);
+          await save(db, "sets", { ...meta(), sessionId: session.id, exerciseId: t.exerciseId, equipmentId: exercise.equipmentId, ordinal: work.length, setType: "warmup", weightKg, reps: 10, defaultReps: 10, rir: null, targetRir: null, rpe: null, completedAt: null, notes: "", restSeconds: workoutPolicy(exercise).rest, inputUnit: unit, inputWeight: kgToDisplay(weightKg, unit), loadMode: exercise.measurementBasis, inputState: { weight: String(kgToDisplay(weightKg, unit)), reps: "", rir: "", weightTouched: false, repsTouched: false } });
+        }
       }
       return session.id;
     },
@@ -228,6 +237,7 @@ export function comparison(
             r.exerciseId === exerciseId &&
             r.equipmentId === equipmentId &&
             r.completedAt &&
+            r.setType !== "warmup" &&
             !r.deletedAt,
         ),
     )
@@ -255,6 +265,7 @@ export function comparison(
               r.exerciseId === exerciseId &&
               r.equipmentId === equipmentId &&
               r.completedAt &&
+              r.setType !== "warmup" &&
               !r.deletedAt,
           )
           .sort((a, b) => a.ordinal - b.ordinal)
@@ -325,8 +336,8 @@ export async function finishWorkout(
             "sets",
             revised({
               ...(row.completedAt ? row : valid),
-              rir: defaultRir ? { min: 1, max: 1 } : actualRir,
-              rirSource: defaultRir ? "default" : (row.rirSource ?? "entered"),
+              rir: row.setType === "warmup" ? null : defaultRir ? { min: 1, max: 1 } : actualRir,
+              rirSource: row.setType === "warmup" ? undefined : defaultRir ? "default" : (row.rirSource ?? "entered"),
               completedAt: row.completedAt ?? stamp,
             }),
           );

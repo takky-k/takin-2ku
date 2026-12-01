@@ -51,6 +51,8 @@ export const aiRequestSchema = z
             muscle: z.string().max(40),
             elapsedDays: z.number().min(0).nullable(),
             locked: z.boolean(),
+            policy: z.object({min:z.number(),max:z.number(),stepLb:z.number(),rest:z.number()}).optional(),
+            warmups: z.array(z.object({weightKg:z.number(),reps:z.number()})).optional(),
             setNotes: z
               .array(
                 z
@@ -89,6 +91,7 @@ export const aiRequestSchema = z
                   ordinal: z.number().int().min(0),
                   weightKg: z.number().min(0).max(2000),
                   reps: z.number().int().min(0).max(1000),
+                  goalReps: z.number().int().nonnegative().optional(),
                   rir,
                 }),
               )
