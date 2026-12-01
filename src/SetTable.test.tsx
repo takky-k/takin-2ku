@@ -120,7 +120,7 @@ it("records RIR zero with unchanged default reps and preserves empty RIR on the 
   await finishWorkout(db, id);
   expect((await db.sets.get(row.id))?.rir).toEqual({ min: 0, max: 0 });
   const others = (await db.sets.where("sessionId").equals(id).toArray()).filter(
-    (r) => r.id !== row.id,
+    (r) => r.id !== row.id && r.setType !== "warmup",
   );
   expect(
     others.every(

@@ -648,7 +648,7 @@ function SessionEditor({
   const unit = data.profile.units;
   async function addSet(exerciseId: string) {
     const rows = data!.sets
-        .filter((r) => r.sessionId === s.id && r.exerciseId === exerciseId)
+        .filter((r) => r.sessionId === s.id && r.exerciseId === exerciseId && r.setType !== "warmup")
         .sort((a, b) => a.ordinal - b.ordinal),
       last = rows.at(-1);
     await save(database, "sets", {

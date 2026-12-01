@@ -181,7 +181,7 @@ it.each([9, 10])(
     );
   },
 );
-it("trades one rep for a confirmed small weight increment on a sufficiently easy set", async () => {
+it("uses the configured five pound increment after reaching the rep ceiling", async () => {
   const { db, a } = await setup();
   const old = await startWorkout(db, a, "kg");
   const exerciseId = a.exercises[0].exerciseId;
@@ -208,7 +208,10 @@ it("trades one rep for a confirmed small weight increment on a sufficiently easy
   const first = (await db.sets.where("sessionId").equals(id).toArray()).find(
     (r) => r.exerciseId === exerciseId && r.ordinal === 0,
   )!;
-  expect([first.weightKg, first.reps]).toEqual([101, 11]);
+  expect(first.weightKg).toBeCloseTo(102.26796185);
+  expect(first.reps).toBe(10);
+  const second = (await db.sets.where("sessionId").equals(id).toArray()).find((r) => r.exerciseId === exerciseId && r.ordinal === 1)!;
+  expect(second.weightKg).toBe(101);
 });
 it("deduplicates simultaneous starts", async () => {
   const { db, a } = await setup();

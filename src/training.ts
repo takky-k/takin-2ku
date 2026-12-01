@@ -168,11 +168,6 @@ export async function startWorkout(
         const exercise = exercises.find((e) => e.id === t.exerciseId)!;
         const group = muscleGroup(exercise.muscle);
         const work = targets(t, unit).filter((row) => row.setType !== "warmup");
-        if (!warmed.has(group) && work.length) {
-          warmed.add(group);
-          const weightKg = warmupWeight(work[0].weightKg, exercise);
-          await save(db, "sets", { ...meta(), sessionId: session.id, exerciseId: t.exerciseId, equipmentId: exercise.equipmentId, ordinal: work.length, setType: "warmup", weightKg, reps: 10, defaultReps: 10, rir: null, targetRir: null, rpe: null, completedAt: null, notes: "", restSeconds: workoutPolicy(exercise).rest, inputUnit: unit, inputWeight: kgToDisplay(weightKg, unit), loadMode: exercise.measurementBasis, inputState: { weight: String(kgToDisplay(weightKg, unit)), reps: "", rir: "", weightTouched: false, repsTouched: false } });
-        }
         for (const [ordinal, target] of work.entries())
           await save(db, "sets", {
             ...meta(),
@@ -204,6 +199,11 @@ export async function startWorkout(
             restSeconds: workoutPolicy(exercise).rest,
             isLocked: target.isLocked,
           });
+        if (!warmed.has(group) && work.length) {
+          warmed.add(group);
+          const weightKg = warmupWeight(work[0].weightKg, exercise);
+          await save(db, "sets", { ...meta(), sessionId: session.id, exerciseId: t.exerciseId, equipmentId: exercise.equipmentId, ordinal: work.length, setType: "warmup", weightKg, reps: 10, defaultReps: 10, rir: null, targetRir: null, rpe: null, completedAt: null, notes: "", restSeconds: workoutPolicy(exercise).rest, inputUnit: unit, inputWeight: kgToDisplay(weightKg, unit), loadMode: exercise.measurementBasis, inputState: { weight: String(kgToDisplay(weightKg, unit)), reps: "", rir: "", weightTouched: false, repsTouched: false } });
+        }
       }
       return session.id;
     },
