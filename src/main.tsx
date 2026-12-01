@@ -1,3 +1,4 @@
+import { workoutPolicy } from "./workout-policy";
 import { useKeyboardEditing } from "./useKeyboardEditing";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -706,7 +707,7 @@ function SessionEditor({
             .filter(
               (r) => r.sessionId === s.id && r.exerciseId === e.exerciseId,
             )
-            .sort((a, b) => a.ordinal - b.ordinal),
+            .sort((a, b) => Number(b.setType === "warmup") - Number(a.setType === "warmup") || a.ordinal - b.ordinal),
           prev = previousSets(
             data.sessions,
             data.sets,
@@ -734,7 +735,7 @@ function SessionEditor({
           <details className="card exercise-card" key={e.exerciseId} open>
             <summary className="section-heading">
               <div>
-                <h2>{e.name}</h2>
+                <div style={{display:"flex", alignItems:"baseline", gap:8}}><h2>{e.name}</h2><small className="muted">休憩 {workoutPolicy(form).rest}秒</small></div>
                 {e.equipmentId && e.equipmentId.trim() !== e.name.trim() && (
                   <small className="muted">{e.equipmentId}</small>
                 )}
@@ -853,6 +854,7 @@ function SessionFooter({ session: s }: { session: Entities["sessions"] }) {
   const timer = (seconds: number) => {
     stopTimerVibration();
     const end = seconds > 0 ? Date.now() + seconds * 1000 : 0;
+    setNow(Date.now());
     setFlash(false);
     localStorage.setItem("takin-rest-" + s.id, String(end));
     setUntil(end);
@@ -948,7 +950,7 @@ function SessionFooter({ session: s }: { session: Entities["sessions"] }) {
         <span>
           休憩 <b>{Math.ceil(Math.max(0, until - now) / 1000)}秒</b>
         </span>
-        {[30, 60, 90, 120, 150].map((seconds) => (
+        {[30, 60, 90, 120].map((seconds) => (
           <button key={seconds} onClick={() => timer(seconds)}>
             {
               (

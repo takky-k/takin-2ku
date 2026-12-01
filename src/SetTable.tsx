@@ -60,7 +60,7 @@ export function SetTable({
                 key={row.id + "-" + unit}
                 database={database}
                 row={row}
-                previous={previous[index]}
+                previous={previous.find((p) => p.setType === row.setType && (row.setType === "warmup" || p.ordinal === row.ordinal))}
                 index={index}
                 unit={unit}
                 last={index === rows.length - 1}
@@ -220,7 +220,7 @@ function SetRow({
       let rir: WorkoutSet["rir"] = null,
         validRir = true;
       try {
-        rir = parseRir(next.rir);
+        rir = current.setType === "warmup" ? null : parseRir(next.rir);
       } catch {
         validRir = false;
       }
@@ -338,7 +338,7 @@ function SetRow({
     <Fragment>
       <tr className={row.completedAt ? "recorded-set" : ""}>
         <th scope="row">
-          {index + 1}
+          {row.setType === "warmup" ? "WU" : row.ordinal + 1}
           <span className="sr-only">
             {row.completedAt ? "入力済み" : "未入力"}
           </span>
@@ -400,7 +400,7 @@ function SetRow({
           />
         </td>
         <td>
-          <input
+          {row.setType === "warmup" ? "—" : <input
             aria-label={`セット${index + 1}のRIR`}
             type="text"
             inputMode="text"
@@ -410,7 +410,7 @@ function SetRow({
             onBlur={() => {
               void persist(fields);
             }}
-          />
+          />}
         </td>
         <td>
           {last && (
